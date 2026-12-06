@@ -13,6 +13,15 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export default async (req: Request, ctx: Context) => {
   const u = new URL(req.url);
   const from = (u.searchParams.get("from") || "").replace(/\s+/g, " ").trim().slice(0, 24);
+  const ua = req.headers.get("user-agent") || "";
+  // link-preview bots get a tiny page with just the tags (the real page is ~8 MB, some preview tools give up on it)
+  if (/bot|crawler|spider|facebookexternalhit|facebookcatalog|embedly|quora link preview|outbrain|pinterest|slack|vkshare|w3c_validator|whatsapp|telegram|discord|linkedin|skype|iframely|redditbot|applebot|google-inspectiontool|opengraph|metatags|preview/i.test(ua)) {
+    const lang = (u.searchParams.get("l") || "en").slice(0, 2).toLowerCase();
+    const [t0, d0] = from ? (T[lang] || T.en)(esc(from)) : ["North of Everything ✉️ Write your letter to Santa", "Write a wish, follow your letter across the North Pole, help the elves and ride Santa's sleigh."];
+    const site = "https://northofeverything.lumaris.works/", img = site + "og.jpg";
+    const html = `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><title>${t0}</title><meta name="description" content="${d0}"><link rel="canonical" href="${site}"><meta property="og:type" content="website"><meta property="og:site_name" content="North of Everything"><meta property="og:url" content="${esc(u.toString())}"><meta property="og:title" content="${t0}"><meta property="og:description" content="${d0}"><meta property="og:image" content="${img}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Santa, his reindeer and three elves waving in the snowy village"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t0}"><meta name="twitter:description" content="${d0}"><meta name="twitter:image" content="${img}"></head><body><h1>North of Everything</h1><p>${d0}</p><a href="${site}">Open</a></body></html>`;
+    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } });
+  }
   if (!from) return; // untouched page
   const res = await ctx.next();
   if (!res.body || !(res.headers.get("content-type") || "").includes("text/html")) return res;
